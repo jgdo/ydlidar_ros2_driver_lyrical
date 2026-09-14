@@ -33,12 +33,23 @@
 #define ROS2Verision "1.0.2-jazzy"
 
 
+float correct_range(float x) {
+    if(x <= 0.0 || isnan(x)) {
+        return x;
+    }
+
+    // factors from calibration
+    return x / (0.00043608454383*x*x + 0.020161013265581*x + 1.01198467847218);
+}
+
+
 int main(int argc, char *argv[]) {
   rclcpp::init(argc, argv);
 
   auto node = rclcpp::Node::make_shared("ydlidar_ros2_driver_node");
 
   RCLCPP_INFO(node->get_logger(), "[YDLIDAR INFO] Current ROS Driver Version: %s\n", ((std::string)ROS2Verision).c_str());
+  RCLCPP_INFO(node->get_logger(), "Using calibrated ranges\n");
 
   CYdLidar laser;
   
@@ -124,6 +135,7 @@ int main(int argc, char *argv[]) {
   
   f_optvalue = node->declare_parameter<float>("range_min", 0.1f);
   laser.setlidaropt(LidarPropMinRange, &f_optvalue, sizeof(float));
+  printf("configured range_min: %f\n", f_optvalue);
   
   /// unit: Hz
   f_optvalue = node->declare_parameter<float>("frequency", 10.0f);
@@ -183,6 +195,8 @@ int main(int argc, char *argv[]) {
     {
       auto scan_msg = std::make_shared<sensor_msgs::msg::LaserScan>();
 
+      // printf("got %d points\n", static_cast<int>(scan.points.size()));
+
       scan_msg->header.stamp.sec = RCL_NS_TO_S(scan.stamp);
       scan_msg->header.stamp.nanosec =  scan.stamp - RCL_S_TO_NS(scan_msg->header.stamp.sec);
       scan_msg->header.frame_id = frame_id;
@@ -193,18 +207,39 @@ int main(int argc, char *argv[]) {
       scan_msg->time_increment = scan.config.time_increment;
       scan_msg->range_min = scan.config.min_range;
       scan_msg->range_max = scan.config.max_range;
+
+      // printf("min range: %f\n", scan.config.min_range);
       
       int size = (scan.config.max_angle - scan.config.min_angle)/ scan.config.angle_increment + 1;
       scan_msg->ranges.resize(size);
       scan_msg->intensities.resize(size);
+
+      // printf("creating laser scan of size %d\n", size);
+
       for (size_t i=0; i < scan.points.size(); i++) 
       {
         int index = std::ceil((scan.points[i].angle - scan.config.min_angle)/scan.config.angle_increment);
+        // printf("angle: %f, index: %d\n", scan.points[i].angle, index);
         if(index >=0 && index < size) {
           scan_msg->ranges[index] = scan.points[i].range;
           scan_msg->intensities[index] = scan.points[i].intensity;
         }
       }
+
+      for(auto& range: scan_msg->ranges)
+      {
+          const bool isInvalid = range <= 0.0 || isnan(range) || std::isinf(range) || range < scan.config.min_range || range > scan.config.max_range;
+          if (isInvalid) {
+              range = invalid_range_is_inf? std::numeric_limits<float>::infinity()  :  NAN;
+          }
+      }
+
+      // printf("ranges:\n");
+      // for (size_t i = 0; i < scan_msg->ranges.size(); i++) {
+      //     printf("%f\n", scan_msg->ranges[i]);
+      // }
+      // printf("\n");
+
       laser_pub->publish(*scan_msg);
     } 
     else 
