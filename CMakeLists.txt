@@ -42,12 +42,12 @@ add_executable(${PROJECT_NAME}_node
 #---------------------------------------------------------------------------------------
 # link libraries
 #--------------------------------------------------------------------------------------
-ament_target_dependencies(${PROJECT_NAME}_node
-    "rclcpp"
-    "sensor_msgs"
-    "visualization_msgs"
-    "geometry_msgs"
-    "std_srvs"
+target_link_libraries(${PROJECT_NAME}_node
+    rclcpp::rclcpp
+    ${sensor_msgs_TARGETS}
+    ${visualization_msgs_TARGETS}
+    ${geometry_msgs_TARGETS}
+    ${std_srvs_TARGETS}
     )
 
 target_link_libraries(${PROJECT_NAME}_node
@@ -61,12 +61,12 @@ add_executable(${PROJECT_NAME}_client
 #---------------------------------------------------------------------------------------
 # link libraries
 #--------------------------------------------------------------------------------------
-ament_target_dependencies(${PROJECT_NAME}_client
-    "rclcpp"
-    "sensor_msgs"
-    "visualization_msgs"
-    "geometry_msgs"
-    "std_srvs"
+target_link_libraries(${PROJECT_NAME}_client
+    rclcpp::rclcpp
+    ${sensor_msgs_TARGETS}
+    ${visualization_msgs_TARGETS}
+    ${geometry_msgs_TARGETS}
+    ${std_srvs_TARGETS}
     )
 
 #---------------------------------------------------------------------------------------
