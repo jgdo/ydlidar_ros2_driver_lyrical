@@ -91,11 +91,11 @@ int main(int argc, char *argv[]) {
      
   //////////////////////bool property/////////////////
   /// fixed angle resolution
-  bool b_optvalue = node->declare_parameter<bool>("fixed_resolution", false);
-  laser.setlidaropt(LidarPropFixedResolution, &b_optvalue, sizeof(bool));
+  bool fixed_resolution = node->declare_parameter<bool>("fixed_resolution", false);
+  laser.setlidaropt(LidarPropFixedResolution, &fixed_resolution, sizeof(bool));
   
   /// rotate 180
-  b_optvalue = node->declare_parameter<bool>("reversion", true);
+  bool b_optvalue = node->declare_parameter<bool>("reversion", true);
   laser.setlidaropt(LidarPropReversion, &b_optvalue, sizeof(bool));
   
   /// Counterclockwise
@@ -204,7 +204,11 @@ int main(int argc, char *argv[]) {
       scan_msg->angle_max = scan.config.max_angle;
       scan_msg->angle_increment = scan.config.angle_increment;
       scan_msg->scan_time = scan.config.scan_time;
-      scan_msg->time_increment = scan.config.time_increment;
+      // The SDK times raw samples. Each fixed-resolution bin instead spans
+      // angle_increment / (2*pi) of a rotation, even for a cropped scan.
+      scan_msg->time_increment = fixed_resolution && scan_msg->scan_time > 0.0f
+        ? scan_msg->scan_time * scan_msg->angle_increment / (2.0 * M_PI)
+        : scan.config.time_increment;
       scan_msg->range_min = scan.config.min_range;
       scan_msg->range_max = scan.config.max_range;
 
